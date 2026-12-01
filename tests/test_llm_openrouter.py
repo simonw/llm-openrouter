@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 from types import SimpleNamespace
 
@@ -31,6 +32,19 @@ def test_build_openrouter_options_is_cached_by_base_class():
     options = build_openrouter_options(llm.Options)
 
     assert build_openrouter_options(llm.Options) is options
+
+
+def test_free_models_include_the_free_router(monkeypatch):
+    models = [
+        {"id": "vendor/model:free"},
+        {"id": "openrouter/auto"},
+        {"id": "openrouter/free"},
+        {"id": "vendor/free"},
+    ]
+    monkeypatch.setattr("llm_openrouter.get_openrouter_models", lambda: models)
+    result = CliRunner().invoke(cli, ["openrouter", "models", "--free", "--json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == [models[0], models[2]]
 
 
 def response_snapshot(response):
