@@ -802,7 +802,7 @@ def register_commands(cli):
             all_models = [
                 model
                 for model in get_openrouter_models()
-                if model["id"].endswith(":free")
+                if model["id"] == "openrouter/free" or model["id"].endswith(":free")
             ]
         else:
             all_models = get_openrouter_models()
