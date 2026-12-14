@@ -640,3 +640,33 @@ def test_unsupported_responses_options(option, value):
     response = model.prompt("hello", options={option: value})
     with pytest.raises(ValueError, match=option):
         model._build_responses_kwargs(response.prompt, stream=True)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"architecture": None},
+        {"architecture": {"input_modalities": None}},
+        {"supported_parameters": None},
+    ],
+)
+def test_register_models_with_nullable_capabilities(monkeypatch, metadata):
+    import llm_openrouter
+
+    models = [
+        {"id": "test/first", **metadata},
+        {
+            "id": "test/second",
+            "architecture": {"input_modalities": ["text", "image"]},
+            "supported_parameters": ["tools"],
+        },
+    ]
+    monkeypatch.setattr(llm_openrouter, "get_openrouter_models", lambda: models)
+    registered = []
+    llm_openrouter.register_models(lambda model, async_model: registered.append(model))
+
+    first, second = registered
+    assert not first.supports_tools
+    assert second.supports_tools
+    assert not llm_openrouter.get_supports_images(models[0])
+    assert llm_openrouter.get_supports_images(models[1])
