@@ -905,6 +905,9 @@ def format_price(key, price_str):
 def format_pricing(pricing_dict):
     formatted_parts = []
     for key, value in pricing_dict.items():
+        # Skip nested structures such as tiered "overrides" lists
+        if not isinstance(value, (str, int, float)):
+            continue
         formatted_price = format_price(key, value)
         if formatted_price:
             formatted_parts.append(formatted_price)
