@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 from types import SimpleNamespace
 
@@ -640,3 +641,36 @@ def test_unsupported_responses_options(option, value):
     response = model.prompt("hello", options={option: value})
     with pytest.raises(ValueError, match=option):
         model._build_responses_kwargs(response.prompt, stream=True)
+
+
+def test_openrouter_models_pricing_with_overrides(user_path):
+    # https://github.com/simonw/llm-openrouter/issues/61
+    (user_path / "openrouter_models.json").write_text(
+        json.dumps(
+            {
+                "data": [
+                    {
+                        "id": "test/overrides",
+                        "name": "Overrides",
+                        "context_length": 1000,
+                        "pricing": {
+                            "prompt": "0.000001",
+                            "completion": "0.000002",
+                            "overrides": [
+                                {
+                                    "min_prompt_tokens": 272000,
+                                    "prompt": "0.000002",
+                                    "completion": "0.000004",
+                                }
+                            ],
+                        },
+                        "supported_parameters": [],
+                    }
+                ]
+            }
+        ),
+        "utf-8",
+    )
+    result = CliRunner().invoke(cli, ["openrouter", "models"])
+    assert result.exit_code == 0, result.output
+    assert "  pricing: prompt $1/M, completion $2/M\n" in result.output
