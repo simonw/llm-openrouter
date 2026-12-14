@@ -33,17 +33,12 @@ def get_model_ids(skip_cache=False):
 
 
 def get_supports_images(model_definition):
-    try:
-        return "image" in model_definition["architecture"]["input_modalities"]
-    except KeyError:
-        return False
+    architecture = model_definition.get("architecture") or {}
+    return "image" in (architecture.get("input_modalities") or [])
 
 
 def has_parameter(model_definition, parameter):
-    try:
-        return parameter in model_definition["supported_parameters"]
-    except KeyError:
-        return False
+    return parameter in (model_definition.get("supported_parameters") or [])
 
 
 @cache
