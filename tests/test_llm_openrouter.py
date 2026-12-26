@@ -338,6 +338,33 @@ def test_web_search_server_tool(model_class):
     assert WebSearch in model.supported_server_side_tools
 
 
+@pytest.mark.parametrize("engine", ("parallel", "firecrawl", "perplexity"))
+def test_web_search_rejects_conflicting_domain_filters(engine):
+    with pytest.raises(ValueError, match="allowed_domains.*excluded_domains"):
+        WebSearch(
+            engine=engine,
+            allowed_domains=["example.com"],
+            excluded_domains=["example.org"],
+        )
+
+
+def test_web_search_perplexity_result_limit():
+    with pytest.raises(ValueError, match="max_results.*20"):
+        WebSearch(engine="perplexity", max_results=21)
+    tool = WebSearch(engine="perplexity", max_results=20)
+    assert tool.tool_spec(None)["parameters"]["max_results"] == 20
+
+
+def test_web_search_exa_accepts_both_domain_filters():
+    options = {
+        "engine": "exa",
+        "max_results": 25,
+        "allowed_domains": ["example.com"],
+        "excluded_domains": ["example.org"],
+    }
+    assert WebSearch(**options).tool_spec(None)["parameters"] == options
+
+
 @pytest.mark.parametrize(
     "model_class", (OpenRouterResponses, OpenRouterAsyncResponses)
 )
