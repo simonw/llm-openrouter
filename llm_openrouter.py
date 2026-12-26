@@ -143,7 +143,12 @@ class WebSearch(llm.ServerSideTool):
             search_context_size not in self._search_context_sizes
         ):
             raise ValueError("search_context_size must be one of: low, medium or high")
-        _validate_integer("max_results", max_results, minimum=1, maximum=25)
+        _validate_integer(
+            "max_results",
+            max_results,
+            minimum=1,
+            maximum=20 if engine == "perplexity" else 25,
+        )
         _validate_integer("max_uses", max_uses, minimum=1)
         _validate_integer("max_total_results", max_total_results, minimum=1)
         _validate_integer(
@@ -162,6 +167,14 @@ class WebSearch(llm.ServerSideTool):
         self.excluded_domains = _validate_domains(
             "excluded_domains", excluded_domains
         )
+        if (
+            engine in ("parallel", "firecrawl", "perplexity")
+            and self.allowed_domains is not None
+            and self.excluded_domains is not None
+        ):
+            raise ValueError(
+                f"{engine} does not support both allowed_domains and excluded_domains"
+            )
 
     def tool_spec(self, model):
         parameters = {}
