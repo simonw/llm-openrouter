@@ -859,11 +859,25 @@ def register_commands(cli):
     def key(key):
         "View information and rate limits for the current key"
         key = llm.get_key(key, "openrouter", "OPENROUTER_KEY")
-        response = httpx.get(
-            "https://openrouter.ai/api/v1/auth/key",
-            headers={"Authorization": f"Bearer {key}"},
-        )
-        response.raise_for_status()
+        if not key:
+            raise click.ClickException(
+                "No OpenRouter key found. Use --key, run 'llm keys set openrouter' "
+                "or set OPENROUTER_KEY."
+            )
+        try:
+            response = httpx.get(
+                "https://openrouter.ai/api/v1/auth/key",
+                headers={"Authorization": f"Bearer {key}"},
+            )
+            response.raise_for_status()
+        except httpx.HTTPStatusError as ex:
+            raise click.ClickException(
+                f"OpenRouter key lookup failed (HTTP {ex.response.status_code})"
+            ) from ex
+        except httpx.RequestError as ex:
+            raise click.ClickException(
+                f"OpenRouter key lookup failed ({type(ex).__name__})"
+            ) from ex
         click.echo(json.dumps(response.json()["data"], indent=2))
 
 

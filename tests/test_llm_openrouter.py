@@ -1,6 +1,7 @@
 from copy import deepcopy
 from types import SimpleNamespace
 
+import httpx
 import llm
 import pytest
 from click.testing import CliRunner
@@ -85,6 +86,44 @@ def test_prompt():
             },
         }
     )
+
+
+def test_key_missing(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_KEY")
+    monkeypatch.setattr(httpx, "get", lambda *a, **kw: pytest.fail("Unexpected request"))
+    result = CliRunner().invoke(cli, ["openrouter", "key"])
+    assert result.exit_code == 1
+    assert "llm keys set openrouter" in result.output
+    assert "OPENROUTER_KEY" in result.output
+
+
+def test_key_timeout(monkeypatch):
+    def get(url, headers):
+        raise httpx.ReadTimeout("Timed out")
+
+    monkeypatch.setattr(httpx, "get", get)
+    result = CliRunner().invoke(cli, ["openrouter", "key"])
+    assert result.exit_code == 1
+    assert "ReadTimeout" in result.output
+
+
+@pytest.mark.parametrize("status", [200, 401])
+def test_key_explicit(monkeypatch, status):
+    def get(url, headers):
+        assert headers["Authorization"] == "Bearer test-key"
+        return httpx.Response(
+            status, request=httpx.Request("GET", url), json={"data": {"limit": 10}}
+        )
+
+    monkeypatch.setattr(httpx, "get", get)
+    result = CliRunner().invoke(cli, ["openrouter", "key", "--key", "test-key"])
+    if status == 200:
+        assert result.exit_code == 0
+        assert '"limit": 10' in result.output
+    else:
+        assert result.exit_code == 1
+        assert "401" in result.output
+        assert "test-key" not in result.output
 
 
 @pytest.mark.vcr
